@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Price Announcement Excel Studio (Mockup)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- SheetJS CDN -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['DB Heavent', 'sans-serif'] },
+          colors: {
+            navy: '#0F2B5B',
+            navyLight: '#1E3F7A',
+            ice: '#EBF3FF',
+            excel: '#15803D',
+            excelHover: '#166534'
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html { font-size: 20px; }
+    body { font-family: 'DB Heavent', sans-serif; background-color: #F4F7FB; color: #1E293B; }
+    .tab-btn.active { background-color: #0F2B5B; color: #FFFFFF; box-shadow: 0 2px 6px rgba(15,43,91,0.25); }
+    .inline-input {
+      width: 100%; background: transparent; border: 1px solid transparent; border-radius: 6px;
+      padding: 4px 6px; font-size: 0.875rem; transition: all 0.15s;
+    }
+    .inline-input:hover { border-color: #CBD5E1; background: #FFFFFF; }
+    .inline-input:focus { outline: none; border-color: #0F2B5B; background: #FFFFFF; box-shadow: 0 0 0 2px rgba(15,43,91,0.12); }
+
+    /* Official Thai Memo Preview Styling */
+    .memo-paper {
+      width: 100%; max-width: 210mm; min-height: 297mm; margin: 0 auto;
+      background: #FFFFFF; padding: 18mm 16mm; box-shadow: 0 10px 30px rgba(15,43,91,0.12);
+      color: #000000; font-family: 'DB Heavent', sans-serif; font-size: 13.5px; line-height: 1.5;
+    }
+    .memo-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin-top: 10px; margin-bottom: 14px; font-size: 12.5px; }
+    .memo-table th, .memo-table td {
+      border: 1px solid #000000; padding: 5px 7px; vertical-align: top;
+      white-space: normal; overflow-wrap: anywhere;
+    }
+    .memo-table th { background-color: #D9E2F3; font-weight: 700; text-align: center; }
+    .memo-cat-row td { background-color: #EDF2FA; font-weight: 700; }
+    @media screen {
+      body { zoom: 1.5; }
+    }
+
+    /* Print / PDF Rules */
+    @media print {
+      @page { size: A4 portrait; margin: 12mm; }
+      body { zoom: 1 !important; background: #FFFFFF !important; margin: 0 !important; padding: 0 !important; }
+      .no-print { display: none !important; }
+      .print-only-container { display: block !important; padding: 0 !important; margin: 0 !important; }
+      .memo-paper {
+        box-shadow: none !important; padding: 0 !important; margin: 0 !important;
+        max-width: 100% !important; min-height: auto !important;
+      }
+      .memo-table { page-break-inside: auto; }
+      .memo-table tr { page-break-inside: avoid; page-break-after: auto; }
+      .memo-table thead { display: table-header-group; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <div id="appContent">
+  <div class="mx-auto max-w-7xl px-6 pt-4">
+    <div role="status" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-900">
+      โหมดตัวอย่าง: ข้อมูลทั้งหมดเป็นข้อมูลสมมติ ไม่ใช่ราคา บริษัท หรือบุคคลจริง
+    </div>
+  </div>
+  <!-- CDN Fallback Warning Banner -->
+  <div id="cdnWarning" class="hidden no-print bg-amber-50 border-b border-amber-300 text-amber-900 px-4 py-2.5 text-sm flex items-center justify-between">
+    <div>
+      <strong>คำเตือน:</strong> ไม่สามารถโหลดไลบรารี SheetJS (.xlsx) จาก CDN ได้ในขณะนี้ (อาจเกิดจากเครือข่าย) คุณยังสามารถใช้งานระบบและส่งออกเป็นไฟล์ <strong>CSV สำรอง</strong> ได้ตามปกติ
+    </div>
+    <button onclick="exportBackupCSV()" class="ml-4 px-3 py-1 bg-amber-600 text-white rounded-lg text-xs font-semibold hover:bg-amber-700">ส่งออก CSV สำรอง</button>
+  </div>
+
+  <!-- Top Corporate Header & Action Bar -->
+  <header class="no-print bg-navy text-white shadow-lg sticky top-0 z-30">
+    <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-3.5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center font-bold text-lg tracking-tight shrink-0">
+          DEMO
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold leading-tight">Price Announcement Excel Studio</h1>
+          <p class="text-xs sm:text-sm text-blue-200">ข้อมูลสาธิตสำหรับประกาศราคาและส่งออกเอกสาร</p>
+        </div>
+      </div>
+
+      <!-- Main Action Buttons -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="exportMasterExcel()" class="px-3.5 py-2 bg-excel hover:bg-excelHover text-white rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3"/></svg>
+          ดาวน์โหลด Excel Master (.xlsx) ทั้ง 4 เอกสาร
+        </button>
+        <button onclick="exportSelectedDocExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          ดาวน์โหลด Excel แยกเฉพาะเอกสารที่เลือก (.xlsx)
+        </button>
+        <label class="cursor-pointer px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M16 8l-4-4m0 0L8 8m4-4v12"/></svg>
+          นำเข้าไฟล์ Excel (.xlsx) ที่แก้ไขแล้ว
+          <input type="file" id="excelFileInput" accept=".xlsx,.xls" class="hidden" onchange="importExcelFile(event)" />
+        </label>
+        <button onclick="exportBackupCSV()" title="ส่งออกไฟล์ CSV สำรอง" class="px-3 py-2 bg-white/10 hover:bg-white/20 text-white border border-white/25 rounded-xl text-xs sm:text-sm font-medium transition">
+          CSV สำรอง
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="bg-white border-b border-slate-200 text-slate-700">
+      <div class="max-w-[1600px] mx-auto px-4 sm:px-6 py-2 flex items-center gap-2 overflow-x-auto">
+        <button onclick="switchTab('tab-items')" id="btn-tab-items" class="tab-btn active whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold transition">
+          1. Price_Items (ตารางราคา)
+        </button>
+        <button onclick="switchTab('tab-meta')" id="btn-tab-meta" class="tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold hover:bg-ice transition">
+          2. Doc_Metadata (หัว/ท้ายเอกสาร)
+        </button>
+        <button onclick="switchTab('tab-notes')" id="btn-tab-notes" class="tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold hover:bg-ice transition">
+          3. Doc_Notes_Footer (หมายเหตุ/ขอบเขต/แนวทาง)
+        </button>
+        <button onclick="switchTab('tab-std')" id="btn-tab-std" class="tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold hover:bg-ice transition">
+          4. Standard_Package_Matrix
+        </button>
+        <button onclick="switchTab('tab-preview')" id="btn-tab-preview" class="tab-btn whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold hover:bg-ice transition">
+          5. พรีวิว &amp; ส่งออก Word / PDF
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-4 sm:px-6 py-5">
+
+    <!-- ==================== TAB 1: Price_Items ==================== -->
+    <section id="tab-items" class="tab-panel no-print space-y-4">
+      <!-- Summary & Filter Bar -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">เลือกเอกสาร (Doc Code)</label>
+              <select id="filterDoc" onchange="onFilterDocChange()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:border-navy focus:outline-none">
+                <option value="ALL">ทุกเอกสาร</option>
+                <option value="DEMO_01">DEMO_01 - แพ็กเกจเริ่มต้น</option>
+                <option value="DEMO_02">DEMO_02 - บริการคลาวด์</option>
+                <option value="DEMO_03">DEMO_03 - บริการสนับสนุน</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-500 mb-1">หมวดหมู่ (Category)</label>
+              <select id="filterCategory" onchange="renderPriceTable()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white focus:border-navy focus:outline-none min-w-[200px]">
+                <option value="ALL">ทุกหมวดหมู่</option>
+              </select>
+            </div>
+            <div class="flex-1 min-w-[220px]">
+              <label class="block text-xs font-semibold text-slate-500 mb-1">ค้นหาระบบ / แพ็กเกจ / หลักเกณฑ์</label>
+              <input id="searchInput" type="text" oninput="renderPriceTable()" placeholder="ค้นหาข้อมูลตัวอย่าง" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-navy focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-end gap-2">
+            <!-- Bulk Price Adjust Tool -->
+            <div class="bg-ice border border-blue-200 rounded-xl p-2 flex items-center gap-2">
+              <span class="text-xs font-semibold text-navy whitespace-nowrap">ปรับราคาทั้งกลุ่ม (%):</span>
+              <input id="bulkPercent" type="number" step="0.5" value="3" class="w-16 rounded-lg border border-blue-300 px-2 py-1 text-sm text-center bg-white" />
+              <button onclick="applyBulkPriceAdjust()" class="px-3 py-1.5 bg-navy hover:bg-navyLight text-white rounded-lg text-xs font-semibold transition whitespace-nowrap">
+                ปรับราคาตามตัวกรอง
+              </button>
+            </div>
+            <button onclick="addNewPriceRow()" class="px-3.5 py-2.5 bg-excel hover:bg-excelHover text-white rounded-xl text-sm font-semibold shadow-sm transition whitespace-nowrap">
+              + เพิ่มรายการราคา
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center justify-between text-xs text-slate-500 pt-1 border-t border-slate-100">
+          <span id="tableStats">กำลังโหลดข้อมูล...</span>
+          <span>คลิกที่ช่องใดก็ได้ในตารางเพื่อแก้ไขข้อมูลได้ทันที (Inline Edit)</span>
+        </div>
+      </div>
+
+      <!-- Price Items Table -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto max-h-[65vh]">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="bg-navy text-white sticky top-0 z-10 text-xs">
+              <tr>
+                <th class="p-2.5 whitespace-nowrap">Doc Code</th>
+                <th class="p-2.5 min-w-[140px]">หมวดหมู่ (Category)</th>
+                <th class="p-2.5 w-14 text-center">ข้อ</th>
+                <th class="p-2.5 min-w-[180px]">ชื่อระบบงาน (System)</th>
+                <th class="p-2.5 min-w-[140px]">กลุ่มย่อย (Sub Group)</th>
+                <th class="p-2.5 min-w-[180px]">แพ็กเกจ/ช่วง (Tier)</th>
+                <th class="p-2.5 min-w-[100px]">คำนำหน้าราคา</th>
+                <th class="p-2.5 min-w-[100px] text-right">ราคา (บาท)</th>
+                <th class="p-2.5 min-w-[160px]">ข้อความราคาพิเศษ (Override)</th>
+                <th class="p-2.5 min-w-[120px]">หน่วย (Unit)</th>
+                <th class="p-2.5 min-w-[240px]">หลักเกณฑ์การเรียกเก็บ (Billing Rule)</th>
+                <th class="p-2.5 w-14 text-center">ลบ</th>
+              </tr>
+            </thead>
+            <tbody id="priceTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: Doc_Metadata ==================== -->
+    <section id="tab-meta" class="tab-panel hidden no-print space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5">
+        <h2 class="text-lg font-bold text-navy mb-1">Doc_Metadata (ข้อมูลหัวและท้ายเอกสารทั้ง 4 ฉบับ)</h2>
+        <p class="text-sm text-slate-500 mb-4">แก้ไขชื่อเรื่อง วันที่บันทึก คำนำ วันที่มีผลบังคับใช้ และผู้ลงนาม ข้อมูลจะอัปเดตไปยังไฟล์ Excel และหน้าพรีวิวทันที</p>
+        <div id="metadataContainer" class="grid grid-cols-1 xl:grid-cols-2 gap-5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: Doc_Notes_Footer ==================== -->
+    <section id="tab-notes" class="tab-panel hidden no-print space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-navy">Doc_Notes_Footer (หมายเหตุ / รายการเปลี่ยนแปลง / ขอบเขต / แนวทาง)</h2>
+            <p class="text-sm text-slate-500">จัดการข้อความท้ายตารางของแต่ละเอกสาร</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="filterNotesDoc" onchange="renderNotesTable()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+                <option value="ALL">ทุกเอกสาร</option>
+                <option value="DEMO_01">DEMO_01 - แพ็กเกจเริ่มต้น</option>
+                <option value="DEMO_02">DEMO_02 - บริการคลาวด์</option>
+                <option value="DEMO_03">DEMO_03 - บริการสนับสนุน</option>
+              </select>
+            <button onclick="addNewNoteRow()" class="px-3.5 py-2 bg-excel hover:bg-excelHover text-white rounded-xl text-sm font-semibold">
+              + เพิ่มหมายเหตุ
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="bg-navy text-white text-xs">
+              <tr>
+                <th class="p-2.5 w-36">Doc Code</th>
+                <th class="p-2.5 w-44">ประเภทส่วน (Section Type)</th>
+                <th class="p-2.5 w-16 text-center">ลำดับ</th>
+                <th class="p-2.5">ข้อความ (Content)</th>
+                <th class="p-2.5 w-14 text-center">ลบ</th>
+              </tr>
+            </thead>
+            <tbody id="notesTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: Standard_Package_Matrix ==================== -->
+    <section id="tab-std" class="tab-panel hidden no-print space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg font-bold text-navy">Standard_Package_Matrix (ตาราง HR Platform &amp; Standard Package)</h2>
+            <p class="text-sm text-slate-500">ตารางแพ็กเกจตัวอย่างสำหรับสาธิตเท่านั้น ไม่มีข้อมูลบริษัทหรือราคาใช้งานจริง</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <select id="filterStdPkg" onchange="renderStdMatrixTable()" class="rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white">
+              <option value="ALL">ทุกแพ็กเกจ</option>
+              <option value="DEMO">แพ็กเกจตัวอย่าง</option>
+            </select>
+            <button onclick="addNewStdRow()" class="px-3.5 py-2 bg-excel hover:bg-excelHover text-white rounded-xl text-sm font-semibold">
+              + เพิ่มแถว
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto border border-slate-200 rounded-xl max-h-[65vh]">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead class="bg-navy text-white sticky top-0 z-10 text-xs">
+              <tr>
+                <th class="p-2.5 w-32">Doc Code</th>
+                <th class="p-2.5 min-w-[200px]">ชื่อแพ็กเกจ (Package Group)</th>
+                <th class="p-2.5 min-w-[240px]">ระบบงาน (HR Platform / System)</th>
+                <th class="p-2.5 w-28 text-center">พนักงาน</th>
+                <th class="p-2.5 w-28 text-center">คนงานรายเดือน</th>
+                <th class="p-2.5 w-28 text-center">คนงานรายวัน</th>
+                <th class="p-2.5 min-w-[200px]">หมายเหตุ</th>
+                <th class="p-2.5 w-14 text-center">ลบ</th>
+              </tr>
+            </thead>
+            <tbody id="stdTableBody" class="divide-y divide-slate-200"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: Preview & Export Word / PDF ==================== -->
+    <section id="tab-preview" class="tab-panel hidden space-y-4">
+      <!-- Preview Toolbar -->
+      <div class="no-print bg-white rounded-2xl shadow-sm border border-slate-200 p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="text-sm font-bold text-navy">เลือกเอกสารที่ต้องการพรีวิว / ส่งออก:</label>
+          <select id="previewDocSelect" onchange="renderDocumentPreview()" class="rounded-xl border border-slate-300 px-3.5 py-2 text-sm bg-white font-semibold text-navy focus:border-navy focus:outline-none">
+            <option value="DEMO_01">DEMO_01 - แพ็กเกจเริ่มต้น</option>
+            <option value="DEMO_02">DEMO_02 - บริการคลาวด์</option>
+            <option value="DEMO_03">DEMO_03 - บริการสนับสนุน</option>
+          </select>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="exportWordDoc()" class="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            ส่งออกไฟล์ Word (.doc)
+          </button>
+          <button onclick="window.print()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-sm font-semibold shadow-sm transition flex items-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+            พิมพ์ / บันทึกเป็น PDF
+          </button>
+        </div>
+      </div>
+
+      <!-- A4 Preview Canvas -->
+      <div class="print-only-container py-2 overflow-x-auto">
+        <div id="memoPreviewArea" class="memo-paper"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="no-print fixed bottom-5 right-5 z-50 hidden max-w-md bg-navy text-white px-4 py-3 rounded-xl shadow-xl text-sm font-medium flex items-center gap-2.5 transition-all">
+    <span id="toastMsg"></span>
+  </div>
+
+  <!-- Custom Confirm Modal (Replaces window.confirm) -->
+  <div id="confirmModal" class="no-print fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-4">
+      <h3 id="confirmTitle" class="text-lg font-bold text-navy">ยืนยันการดำเนินการ</h3>
+      <p id="confirmBody" class="text-sm text-slate-600"></p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50">ยกเลิก</button>
+        <button id="confirmOkBtn" class="px-4 py-2 rounded-xl bg-navy text-white text-sm font-semibold hover:bg-navyLight">ยืนยัน</button>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <script>
+    // Mock dataset only. Fictional values for demonstrating the interface.
+    function mk(doc_code, category, item_no, system_name, sub_group, tier_or_package, price_prefix, price_amount, price_text_override, unit, billing_rule) {
+      return { doc_code, category, item_no: String(item_no), system_name,
+        sub_group: sub_group || "", tier_or_package: tier_or_package || "",
+        price_prefix: price_prefix || "", price_amount: price_amount === "" || price_amount == null ? "" : Number(price_amount),
+        price_text_override: price_text_override || "", unit: unit || "", billing_rule: billing_rule || "", is_active: "Y" };
+    }
+
+    let docMetadata = [
+      { doc_code: "DEMO_01", doc_short_name: "แพ็กเกจเริ่มต้น", doc_title: "ประกาศอัตราค่าบริการระบบตัวอย่าง", doc_date: "1 มกราคม 2599", recipient: "ลูกค้าตัวอย่าง", intro_text: "บริษัทตัวอย่างขอแจ้งอัตราค่าบริการสำหรับระบบตัวอย่าง ดังนี้", col1_header: "รายการบริการ", effective_date: "1 กุมภาพันธ์ 2599", signatory_name: "ผู้มีอำนาจลงนามตัวอย่าง", signatory_title: "ผู้จัดการตัวอย่าง", company_name: "บริษัทตัวอย่าง จำกัด" },
+      { doc_code: "DEMO_02", doc_short_name: "บริการคลาวด์", doc_title: "ประกาศค่าบริการคลาวด์ตัวอย่าง", doc_date: "1 มกราคม 2599", recipient: "ลูกค้าตัวอย่าง", intro_text: "รายละเอียดค่าบริการคลาวด์นี้จัดทำขึ้นเพื่อสาธิตเท่านั้น", col1_header: "รายการบริการ", effective_date: "1 กุมภาพันธ์ 2599", signatory_name: "ผู้มีอำนาจลงนามตัวอย่าง", signatory_title: "ผู้จัดการตัวอย่าง", company_name: "บริษัทตัวอย่าง จำกัด" },
+      { doc_code: "DEMO_03", doc_short_name: "บริการสนับสนุน", doc_title: "ประกาศค่าบริการสนับสนุนตัวอย่าง", doc_date: "1 มกราคม 2599", recipient: "ลูกค้าตัวอย่าง", intro_text: "ตัวอย่างรายการบริการสนับสนุนและอัตราค่าบริการสมมติ", col1_header: "รายการบริการ", effective_date: "1 กุมภาพันธ์ 2599", signatory_name: "ผู้มีอำนาจลงนามตัวอย่าง", signatory_title: "ผู้จัดการตัวอย่าง", company_name: "บริษัทตัวอย่าง จำกัด" }
+    ];
+
+    let priceItems = [
+      mk("DEMO_01", "แพ็กเกจตัวอย่าง", 1, "ระบบตัวอย่าง Basic", "ผู้ใช้งานไม่เกิน 10 ราย", "แพ็กเกจรายเดือน", "ค่าบริการ", 990, "", "ผู้ใช้/เดือน", "เรียกเก็บรายเดือน"),
+      mk("DEMO_01", "แพ็กเกจตัวอย่าง", 2, "ระบบตัวอย่าง Plus", "ผู้ใช้งานไม่เกิน 25 ราย", "แพ็กเกจรายเดือน", "ค่าบริการ", 1990, "", "ผู้ใช้/เดือน", "เรียกเก็บรายเดือน"),
+      mk("DEMO_02", "บริการคลาวด์ตัวอย่าง", 1, "พื้นที่จัดเก็บตัวอย่าง", "พื้นที่เริ่มต้น 100 GB", "แพ็กเกจมาตรฐาน", "ค่าบริการ", 450, "", "บัญชี/เดือน", "เรียกเก็บรายเดือน"),
+      mk("DEMO_02", "บริการคลาวด์ตัวอย่าง", 2, "พื้นที่จัดเก็บเพิ่มเติม", "คิดค่าบริการตามปริมาณใช้งาน", "ส่วนเพิ่มเติม", "ค่าบริการ", 25, "", "GB/เดือน", "คิดตามการใช้งาน"),
+      mk("DEMO_03", "บริการสนับสนุนตัวอย่าง", 1, "การสนับสนุน Basic", "วันทำการ เวลาทำการ", "แพ็กเกจพื้นฐาน", "ค่าบริการ", 1200, "", "องค์กร/เดือน", "เรียกเก็บรายเดือน"),
+      mk("DEMO_03", "บริการสนับสนุนตัวอย่าง", 2, "การสนับสนุน Plus", "บริการเร่งด่วนตามตัวอย่าง", "แพ็กเกจเพิ่มเติม", "ค่าบริการ", 2400, "", "องค์กร/เดือน", "เรียกเก็บรายเดือน")
+    ];
+
+    let docNotesFooter = [
+      { doc_code: "DEMO_01", section_type: "เงื่อนไขตัวอย่าง", sort_order: 1, content: "ราคาทั้งหมดเป็นข้อมูลสมมติสำหรับสาธิตเท่านั้น" },
+      { doc_code: "DEMO_01", section_type: "เงื่อนไขตัวอย่าง", sort_order: 2, content: "รายละเอียดจริงอาจแตกต่างจากตัวอย่างนี้" },
+      { doc_code: "DEMO_02", section_type: "หมายเหตุ", sort_order: 1, content: "ปริมาณใช้งานและราคาเป็นข้อมูลสมมติ" },
+      { doc_code: "DEMO_03", section_type: "ขอบเขตบริการ", sort_order: 1, content: "ตัวอย่างนี้ไม่ใช่ข้อเสนอหรือสัญญาจริง" }
+    ];
+
+    let standardPackageMatrix = [
+      { doc_code: "DEMO_01", package_group: "DEMO", system_name: "ระบบตัวอย่าง Basic", staff: "1-10", monthly_worker: "990", daily_worker: "-", note: "ข้อมูลสมมติ" },
+      { doc_code: "DEMO_01", package_group: "DEMO", system_name: "ระบบตัวอย่าง Plus", staff: "11-25", monthly_worker: "1,990", daily_worker: "-", note: "ข้อมูลสมมติ" },
+      { doc_code: "DEMO_01", package_group: "DEMO", system_name: "รวมตัวอย่าง", staff: "1-25", monthly_worker: "2,980", daily_worker: "-", note: "ตัวเลขสาธิตเท่านั้น" },
+      { doc_code: "DEMO_02", package_group: "DEMO", system_name: "พื้นที่จัดเก็บตัวอย่าง", staff: "-", monthly_worker: "450", daily_worker: "-", note: "ต่อบัญชี/เดือน" },
+      { doc_code: "DEMO_03", package_group: "DEMO", system_name: "การสนับสนุนตัวอย่าง", staff: "-", monthly_worker: "1,200", daily_worker: "-", note: "ต่อองค์กร/เดือน" }
+    ];
+
+    // =========================================================================
+    // 2. UI UTILITIES (TOAST, MODAL, TABS, ESCAPING)
+    // =========================================================================
+
+    function escHtml(str) {
+      if (str === null || str === undefined) return "";
+      return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function fmtNum(val) {
+      if (val === "" || val === null || val === undefined || isNaN(Number(val))) return "";
+      const n = Number(val);
+      return Number.isInteger(n) ? n.toLocaleString("th-TH") : n.toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      document.getElementById("toastMsg").textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add("hidden"), 3800);
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(title, body, onOk) {
+      document.getElementById("confirmTitle").textContent = title;
+      document.getElementById("confirmBody").textContent = body;
+      confirmCallback = onOk;
+      document.getElementById("confirmModal").classList.remove("hidden");
+    }
+    function closeConfirmModal() {
+      document.getElementById("confirmModal").classList.add("hidden");
+      confirmCallback = null;
+    }
+    document.getElementById("confirmOkBtn").addEventListener("click", () => {
+      if (confirmCallback) confirmCallback();
+      closeConfirmModal();
+    });
+
+    const APP_STORAGE_KEY = "price-announcement-mockup-v1";
+    const LEGACY_STORAGE_KEY = "price-announcement-studio-data-v1";
+
+    function saveAppState() {
+      try {
+        localStorage.setItem(APP_STORAGE_KEY, JSON.stringify({
+          docMetadata,
+          priceItems,
+          docNotesFooter,
+          standardPackageMatrix
+        }));
+      } catch (err) {
+        console.warn("Unable to save Price Announcement Studio data:", err);
+      }
+    }
+
+    function loadAppState() {
+      try {
+        const saved = localStorage.getItem(APP_STORAGE_KEY);
+        if (!saved) return false;
+        const state = JSON.parse(saved);
+        if (Array.isArray(state.docMetadata) && state.docMetadata.length) docMetadata = state.docMetadata;
+        if (Array.isArray(state.priceItems) && state.priceItems.length) priceItems = state.priceItems;
+        if (Array.isArray(state.docNotesFooter)) docNotesFooter = state.docNotesFooter;
+        if (Array.isArray(state.standardPackageMatrix)) standardPackageMatrix = state.standardPackageMatrix;
+        return true;
+      } catch (err) {
+        console.warn("Unable to restore Price Announcement Studio data:", err);
+        return false;
+      }
+    }
+
+    function updateMetadataField(index, field, value) {
+      docMetadata[index][field] = value;
+      saveAppState();
+      renderDocumentPreview();
+    }
+
+    function updateNoteField(index, field, value) {
+      docNotesFooter[index][field] = value;
+      saveAppState();
+      renderDocumentPreview();
+    }
+
+    function updateStdField(index, field, value) {
+      standardPackageMatrix[index][field] = value;
+      saveAppState();
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById(tabId).classList.remove("hidden");
+      document.getElementById("btn-" + tabId).classList.add("active");
+      if (tabId === "tab-preview") renderDocumentPreview();
+    }
+
+    // =========================================================================
+    // 3. TAB 1: PRICE_ITEMS RENDERING & INLINE EDITING
+    // =========================================================================
+
+    function onFilterDocChange() {
+      populateCategoryFilter();
+      renderPriceTable();
+    }
+
+    function populateCategoryFilter() {
+      const docVal = document.getElementById("filterDoc").value;
+      const catSelect = document.getElementById("filterCategory");
+      const prev = catSelect.value;
+      const cats = [...new Set(priceItems.filter(r => docVal === "ALL" || r.doc_code === docVal).map(r => r.category))];
+      catSelect.innerHTML = `<option value="ALL">ทุกหมวดหมู่ (${cats.length})</option>` +
+        cats.map(c => `<option value="${escHtml(c)}">${escHtml(c)}</option>`).join("");
+      if (cats.includes(prev)) catSelect.value = prev;
+    }
+
+    function getFilteredPriceIndices() {
+      const docVal = document.getElementById("filterDoc").value;
+      const catVal = document.getElementById("filterCategory").value;
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const res = [];
+      priceItems.forEach((r, idx) => {
+        if (docVal !== "ALL" && r.doc_code !== docVal) return;
+        if (catVal !== "ALL" && r.category !== catVal) return;
+        if (q) {
+          const hay = `${r.doc_code} ${r.category} ${r.system_name} ${r.sub_group} ${r.tier_or_package} ${r.price_text_override} ${r.unit} ${r.billing_rule}`.toLowerCase();
+          if (!hay.includes(q)) return;
+        }
+        res.push(idx);
+      });
+      return res;
+    }
+
+    function renderPriceTable() {
+      const indices = getFilteredPriceIndices();
+      const tbody = document.getElementById("priceTableBody");
+      document.getElementById("tableStats").textContent = `แสดง ${indices.length} รายการ จากทั้งหมด ${priceItems.length} รายการ`;
+
+      if (indices.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="12" class="p-8 text-center text-slate-400">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = indices.map(idx => {
+        const r = priceItems[idx];
+        return `
+          <tr class="hover:bg-ice/50 transition">
+            <td class="p-1.5 font-mono text-xs text-navy font-semibold whitespace-nowrap">${escHtml(r.doc_code)}</td>
+            <td class="p-1.5"><input class="inline-input" value="${escHtml(r.category)}" onchange="updatePriceField(${idx}, 'category', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input text-center" value="${escHtml(r.item_no)}" onchange="updatePriceField(${idx}, 'item_no', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input font-semibold text-slate-800" value="${escHtml(r.system_name)}" onchange="updatePriceField(${idx}, 'system_name', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input" value="${escHtml(r.sub_group)}" onchange="updatePriceField(${idx}, 'sub_group', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input" value="${escHtml(r.tier_or_package)}" onchange="updatePriceField(${idx}, 'tier_or_package', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input" value="${escHtml(r.price_prefix)}" onchange="updatePriceField(${idx}, 'price_prefix', this.value)" /></td>
+            <td class="p-1.5"><input type="number" step="0.01" class="inline-input text-right font-semibold text-emerald-700" value="${r.price_amount}" onchange="updatePriceField(${idx}, 'price_amount', this.value === '' ? '' : Number(this.value))" /></td>
+            <td class="p-1.5"><input class="inline-input text-amber-800" value="${escHtml(r.price_text_override)}" onchange="updatePriceField(${idx}, 'price_text_override', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input" value="${escHtml(r.unit)}" onchange="updatePriceField(${idx}, 'unit', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input text-xs" value="${escHtml(r.billing_rule)}" onchange="updatePriceField(${idx}, 'billing_rule', this.value)" /></td>
+            <td class="p-1.5 text-center">
+              <button onclick="deletePriceRow(${idx})" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1 rounded hover:bg-rose-50" title="ลบแถว">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function updatePriceField(idx, field, val) {
+      priceItems[idx][field] = val;
+      saveAppState();
+    }
+
+    function addNewPriceRow() {
+      const docVal = document.getElementById("filterDoc").value;
+      const catVal = document.getElementById("filterCategory").value;
+      const targetDoc = docVal === "ALL" ? docMetadata[0].doc_code : docVal;
+      const targetCat = catVal === "ALL" ? "หมวดหมู่ตัวอย่าง" : catVal;
+      priceItems.unshift(mk(targetDoc, targetCat, 1, "รายการตัวอย่าง", "รายละเอียดตัวอย่าง", "แพ็กเกจตัวอย่าง", "ค่าบริการ", 0, "", "หน่วย", "เรียกเก็บรายเดือน"));
+      saveAppState();
+      populateCategoryFilter();
+      renderPriceTable();
+      showToast("เพิ่มแถวใหม่แล้ว");
+    }
+
+    function deletePriceRow(idx) {
+      const item = priceItems[idx];
+      openConfirmModal("ลบรายการราคา", `ต้องการลบรายการ "${item.system_name}" ใช่หรือไม่?`, () => {
+        priceItems.splice(idx, 1);
+        saveAppState();
+        renderPriceTable();
+        showToast("ลบรายการเรียบร้อยแล้ว");
+      });
+    }
+
+    function applyBulkPriceAdjust() {
+      const pct = parseFloat(document.getElementById("bulkPercent").value);
+      if (isNaN(pct)) { showToast("กรุณาระบุเปอร์เซ็นต์เป็นตัวเลข"); return; }
+      const indices = getFilteredPriceIndices();
+      const numericIndices = indices.filter(i => priceItems[i].price_amount !== "" && !isNaN(Number(priceItems[i].price_amount)));
+      if (numericIndices.length === 0) { showToast("ไม่มีรายการที่เป็นตัวเลขราคาในตัวกรองปัจจุบัน"); return; }
+
+      openConfirmModal(
+        "ยืนยันการปรับราคาทั้งกลุ่ม",
+        `ระบบจะปรับราคาจำนวน ${numericIndices.length} รายการ (ตามตัวกรองที่เลือก) เปลี่ยนแปลง ${pct >= 0 ? "+" : ""}${pct}% ต้องการดำเนินการต่อหรือไม่?`,
+        () => {
+          const factor = 1 + pct / 100;
+          numericIndices.forEach(i => {
+            priceItems[i].price_amount = Math.round(Number(priceItems[i].price_amount) * factor * 100) / 100;
+          });
+          saveAppState();
+          renderPriceTable();
+          showToast(`ปรับราคา ${numericIndices.length} รายการ (${pct >= 0 ? "+" : ""}${pct}%) สำเร็จ`);
+        }
+      );
+    }
+
+    // =========================================================================
+    // 4. TAB 2: DOC_METADATA
+    // =========================================================================
+
+    function renderMetadataCards() {
+      const container = document.getElementById("metadataContainer");
+      container.innerHTML = docMetadata.map((m, i) => `
+        <div class="border border-slate-200 rounded-2xl p-4 bg-slate-50/70 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+            <span class="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-navy text-white">${escHtml(m.doc_code)}</span>
+            <span class="text-xs font-semibold text-slate-500">${escHtml(m.doc_short_name)}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">เรื่อง (Doc Title)</label>
+              <input class="w-full rounded-xl border border-slate-300 px-3 py-1.5 bg-white" value="${escHtml(m.doc_title)}" onchange="updateMetadataField(${i}, 'doc_title', this.value)" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">วันที่บันทึก</label>
+              <input class="w-full rounded-xl border border-slate-300 px-3 py-1.5 bg-white" value="${escHtml(m.doc_date)}" onchange="updateMetadataField(${i}, 'doc_date', this.value)" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">วันที่มีผลบังคับใช้</label>
+              <input class="w-full rounded-xl border border-slate-300 px-3 py-1.5 bg-white" value="${escHtml(m.effective_date)}" onchange="updateMetadataField(${i}, 'effective_date', this.value)" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">เรียน (Recipient)</label>
+              <input class="w-full rounded-xl border border-slate-300 px-3 py-1.5 bg-white" value="${escHtml(m.recipient)}" onchange="updateMetadataField(${i}, 'recipient', this.value)" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">หัวคอลัมน์ที่ 1</label>
+              <input class="w-full rounded-xl border border-slate-300 px-3 py-1.5 bg-white" value="${escHtml(m.col1_header)}" onchange="updateMetadataField(${i}, 'col1_header', this.value)" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">คำนำ (Intro Text)</label>
+              <textarea rows="2" class="w-full rounded-xl border border-slate-300 px-3 py-1.5 bg-white" onchange="updateMetadataField(${i}, 'intro_text', this.value)">${escHtml(m.intro_text)}</textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อผู้ลงนาม</label>
+              <input class="w-full rounded-xl border border-slate-300 px-3 py-1.5 bg-white" value="${escHtml(m.signatory_name)}" onchange="updateMetadataField(${i}, 'signatory_name', this.value)" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">ตำแหน่ง</label>
+              <input class="w-full rounded-xl border border-slate-300 px-3 py-1.5 bg-white" value="${escHtml(m.signatory_title)}" onchange="updateMetadataField(${i}, 'signatory_title', this.value)" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-600 mb-1">ชื่อบริษัท</label>
+              <input class="w-full rounded-xl border border-slate-300 px-3 py-1.5 bg-white" value="${escHtml(m.company_name)}" onchange="updateMetadataField(${i}, 'company_name', this.value)" />
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    // =========================================================================
+    // 5. TAB 3: DOC_NOTES_FOOTER
+    // =========================================================================
+
+    function renderNotesTable() {
+      const docVal = document.getElementById("filterNotesDoc").value;
+      const tbody = document.getElementById("notesTableBody");
+      const rows = docNotesFooter.map((n, i) => ({ n, i })).filter(x => docVal === "ALL" || x.n.doc_code === docVal);
+      tbody.innerHTML = rows.map(({ n, i }) => `
+        <tr class="hover:bg-ice/40">
+          <td class="p-1.5 font-mono text-xs font-semibold text-navy">${escHtml(n.doc_code)}</td>
+          <td class="p-1.5"><input class="inline-input font-semibold" value="${escHtml(n.section_type)}" onchange="updateNoteField(${i}, 'section_type', this.value)" /></td>
+          <td class="p-1.5"><input type="number" class="inline-input text-center" value="${n.sort_order}" onchange="updateNoteField(${i}, 'sort_order', Number(this.value))" /></td>
+          <td class="p-1.5"><input class="inline-input" value="${escHtml(n.content)}" onchange="updateNoteField(${i}, 'content', this.value)" /></td>
+          <td class="p-1.5 text-center">
+            <button onclick="deleteNoteRow(${i})" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1 rounded hover:bg-rose-50">✕</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function addNewNoteRow() {
+      const docVal = document.getElementById("filterNotesDoc").value;
+      const targetDoc = docVal === "ALL" ? docMetadata[0].doc_code : docVal;
+      docNotesFooter.push({ doc_code: targetDoc, section_type: "หมายเหตุ", sort_order: 99, content: "ข้อความตัวอย่าง" });
+      saveAppState();
+      renderNotesTable();
+      showToast("เพิ่มหมายเหตุใหม่แล้ว");
+    }
+
+    function deleteNoteRow(idx) {
+      docNotesFooter.splice(idx, 1);
+      saveAppState();
+      renderNotesTable();
+      showToast("ลบหมายเหตุแล้ว");
+    }
+
+    // =========================================================================
+    // 6. TAB 4: STANDARD_PACKAGE_MATRIX
+    // =========================================================================
+
+    function renderStdMatrixTable() {
+      const flt = document.getElementById("filterStdPkg").value;
+      const tbody = document.getElementById("stdTableBody");
+      const rows = standardPackageMatrix.map((s, i) => ({ s, i })).filter(({ s }) => {
+        if (flt === "ALL") return true;
+        return s.package_group === flt;
+      });
+      tbody.innerHTML = rows.map(({ s, i }) => {
+        const isTotal = s.system_name.includes("รวมอัตราค่าตอบแทน");
+        return `
+          <tr class="${isTotal ? "bg-emerald-50 font-bold" : "hover:bg-ice/40"}">
+            <td class="p-1.5 font-mono text-xs text-navy">${escHtml(s.doc_code)}</td>
+            <td class="p-1.5"><input class="inline-input" value="${escHtml(s.package_group)}" onchange="updateStdField(${i}, 'package_group', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input" value="${escHtml(s.system_name)}" onchange="updateStdField(${i}, 'system_name', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input text-center" value="${escHtml(s.staff)}" onchange="updateStdField(${i}, 'staff', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input text-center" value="${escHtml(s.monthly_worker)}" onchange="updateStdField(${i}, 'monthly_worker', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input text-center" value="${escHtml(s.daily_worker)}" onchange="updateStdField(${i}, 'daily_worker', this.value)" /></td>
+            <td class="p-1.5"><input class="inline-input text-xs text-slate-600" value="${escHtml(s.note)}" onchange="updateStdField(${i}, 'note', this.value)" /></td>
+            <td class="p-1.5 text-center">
+              <button onclick="deleteStdRow(${i})" class="text-rose-500 hover:text-rose-700 font-bold px-2 py-1 rounded hover:bg-rose-50">✕</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function addNewStdRow() {
+      standardPackageMatrix.push({ doc_code: docMetadata[0].doc_code, package_group: "DEMO", system_name: "ระบบตัวอย่าง", staff: "-", monthly_worker: "", daily_worker: "", note: "ข้อมูลสมมติ" });
+      saveAppState();
+      renderStdMatrixTable();
+      showToast("เพิ่มแถวใหม่แล้ว");
+    }
+
+    function deleteStdRow(idx) {
+      standardPackageMatrix.splice(idx, 1);
+      saveAppState();
+      renderStdMatrixTable();
+    }
+
+    // =========================================================================
+    // 7. EXCEL EXPORT & IMPORT (SheetJS) + CSV FALLBACK
+    // =========================================================================
+
+    function checkSheetJS() {
+      if (typeof XLSX === "undefined") {
+        document.getElementById("cdnWarning").classList.remove("hidden");
+        showToast("ไม่พบไลบรารี SheetJS — กรุณาใช้ปุ่ม CSV สำรอง");
+        return false;
+      }
+      return true;
+    }
+
+    function autoFitCols(ws, data) {
+      if (!data || !data.length) return;
+      const keys = Object.keys(data[0]);
+      ws["!cols"] = keys.map(k => {
+        let maxLen = k.length;
+        data.forEach(row => {
+          const val = row[k] !== null && row[k] !== undefined ? String(row[k]) : "";
+          if (val.length > maxLen) maxLen = val.length;
+        });
+        return { wch: Math.min(Math.max(maxLen + 4, 12), 55) };
+      });
+    }
+
+    function exportMasterExcel() {
+      if (!checkSheetJS()) return;
+      try {
+        const wb = XLSX.utils.book_new();
+        const wsMeta = XLSX.utils.json_to_sheet(docMetadata);
+        const wsItems = XLSX.utils.json_to_sheet(priceItems);
+        const wsNotes = XLSX.utils.json_to_sheet(docNotesFooter);
+        const wsStd = XLSX.utils.json_to_sheet(standardPackageMatrix);
+
+        autoFitCols(wsMeta, docMetadata);
+        autoFitCols(wsItems, priceItems);
+        autoFitCols(wsNotes, docNotesFooter);
+        autoFitCols(wsStd, standardPackageMatrix);
+
+        XLSX.utils.book_append_sheet(wb, wsMeta, "Doc_Metadata");
+        XLSX.utils.book_append_sheet(wb, wsItems, "Price_Items");
+        XLSX.utils.book_append_sheet(wb, wsNotes, "Doc_Notes_Footer");
+        XLSX.utils.book_append_sheet(wb, wsStd, "Standard_Package_Matrix");
+
+        XLSX.writeFile(wb, "Price_Announcement_Master_2570.xlsx");
+        showToast("ดาวน์โหลด Price_Announcement_Master_2570.xlsx (4 ชีท) เรียบร้อยแล้ว");
+      } catch (err) {
+        showToast("เกิดข้อผิดพลาดในการสร้างไฟล์ Excel: " + err.message);
+      }
+    }
+
+    function exportSelectedDocExcel() {
+      if (!checkSheetJS()) return;
+      const sel = document.getElementById("filterDoc").value;
+      const docCode = sel === "ALL" ? document.getElementById("previewDocSelect").value : sel;
+      try {
+        const wb = XLSX.utils.book_new();
+        const fMeta = docMetadata.filter(m => m.doc_code === docCode);
+        const fItems = priceItems.filter(r => r.doc_code === docCode);
+        const fNotes = docNotesFooter.filter(n => n.doc_code === docCode);
+        const fStd = standardPackageMatrix.filter(s => s.doc_code === docCode);
+
+        const wsMeta = XLSX.utils.json_to_sheet(fMeta);
+        const wsItems = XLSX.utils.json_to_sheet(fItems);
+        const wsNotes = XLSX.utils.json_to_sheet(fNotes);
+        autoFitCols(wsMeta, fMeta);
+        autoFitCols(wsItems, fItems);
+        autoFitCols(wsNotes, fNotes);
+
+        XLSX.utils.book_append_sheet(wb, wsMeta, "Doc_Metadata");
+        XLSX.utils.book_append_sheet(wb, wsItems, "Price_Items");
+        XLSX.utils.book_append_sheet(wb, wsNotes, "Doc_Notes_Footer");
+        if (fStd.length > 0) {
+          const wsStd = XLSX.utils.json_to_sheet(fStd);
+          autoFitCols(wsStd, fStd);
+          XLSX.utils.book_append_sheet(wb, wsStd, "Standard_Package_Matrix");
+        }
+        XLSX.writeFile(wb, `${docCode}_2570.xlsx`);
+        showToast(`ดาวน์โหลด ${docCode}_2570.xlsx เรียบร้อยแล้ว`);
+      } catch (err) {
+        showToast("เกิดข้อผิดพลาด: " + err.message);
+      }
+    }
+
+    function importExcelFile(event) {
+      if (!checkSheetJS()) return;
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: "array" });
+          let updated = [];
+
+          if (wb.Sheets["Doc_Metadata"]) {
+            const arr = XLSX.utils.sheet_to_json(wb.Sheets["Doc_Metadata"], { defval: "" });
+            if (arr.length > 0) { docMetadata = arr; updated.push(`Doc_Metadata (${arr.length})`); }
+          }
+          if (wb.Sheets["Price_Items"]) {
+            const arr = XLSX.utils.sheet_to_json(wb.Sheets["Price_Items"], { defval: "" });
+            if (arr.length > 0) { priceItems = arr; updated.push(`Price_Items (${arr.length})`); }
+          }
+          if (wb.Sheets["Doc_Notes_Footer"]) {
+            const arr = XLSX.utils.sheet_to_json(wb.Sheets["Doc_Notes_Footer"], { defval: "" });
+            if (arr.length > 0) { docNotesFooter = arr; updated.push(`Doc_Notes_Footer (${arr.length})`); }
+          }
+          if (wb.Sheets["Standard_Package_Matrix"]) {
+            const arr = XLSX.utils.sheet_to_json(wb.Sheets["Standard_Package_Matrix"], { defval: "" });
+            if (arr.length > 0) { standardPackageMatrix = arr; updated.push(`Standard_Package_Matrix (${arr.length})`); }
+          }
+
+          if (updated.length === 0) {
+            showToast("ไม่พบชื่อชีทมาตรฐาน (Doc_Metadata, Price_Items, Doc_Notes_Footer, Standard_Package_Matrix)");
+          } else {
+            saveAppState();
+            populateCategoryFilter();
+            renderPriceTable();
+            renderMetadataCards();
+            renderNotesTable();
+            renderStdMatrixTable();
+            renderDocumentPreview();
+            showToast("นำเข้าข้อมูลสำเร็จ: " + updated.join(", "));
+          }
+        } catch (err) {
+          showToast("ไม่สามารถอ่านไฟล์ Excel ได้: " + err.message);
+        }
+        event.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportBackupCSV() {
+      const headers = ["doc_code","category","item_no","system_name","sub_group","tier_or_package","price_prefix","price_amount","price_text_override","unit","billing_rule","is_active"];
+      const csvRows = [headers.join(",")];
+      priceItems.forEach(r => {
+        csvRows.push(headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","));
+      });
+      const blob = new Blob(["\uFEFF" + csvRows.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "Price_Items_Backup_2570.csv";
+      a.click();
+      showToast("ดาวน์โหลดไฟล์ CSV สำรองเรียบร้อยแล้ว");
+    }
+
+    // =========================================================================
+    // 8. TAB 5: OFFICIAL MEMO PREVIEW & WORD (.DOC) EXPORT
+    // =========================================================================
+
+    function buildMemoHTML(docCode) {
+      const meta = docMetadata.find(m => m.doc_code === docCode) || docMetadata[0];
+      const items = priceItems.filter(r => r.doc_code === docCode && r.is_active !== "N");
+      const notes = docNotesFooter.filter(n => n.doc_code === docCode).sort((a, b) => Number(a.sort_order) - Number(b.sort_order));
+
+      // Group items by category
+      const categories = [];
+      const catMap = {};
+      items.forEach(item => {
+        if (!catMap[item.category]) {
+          catMap[item.category] = [];
+          categories.push(item.category);
+        }
+        catMap[item.category].push(item);
+      });
+
+      // Build table rows with automatic rowspan merging for system_name & billing_rule
+      let tableBodyHtml = "";
+      categories.forEach(cat => {
+        if (categories.length > 1) {
+          tableBodyHtml += `<tr class="memo-cat-row"><td colspan="5">${escHtml(cat)}</td></tr>`;
+        }
+        const rows = catMap[cat];
+
+        // Compute consecutive rowspan for (item_no + system_name) and billing_rule
+        const sysSpan = new Array(rows.length).fill(1);
+        const ruleSpan = new Array(rows.length).fill(1);
+
+        for (let i = rows.length - 2; i >= 0; i--) {
+          if (rows[i].item_no === rows[i + 1].item_no && rows[i].system_name === rows[i + 1].system_name) {
+            sysSpan[i] = sysSpan[i + 1] + 1;
+            sysSpan[i + 1] = 0;
+          }
+          if (rows[i].billing_rule && rows[i].billing_rule === rows[i + 1].billing_rule) {
+            ruleSpan[i] = ruleSpan[i + 1] + 1;
+            ruleSpan[i + 1] = 0;
+          }
+        }
+
+        rows.forEach((r, idx) => {
+          const priceDisplay = r.price_text_override
+            ? escHtml(r.price_text_override)
+            : `${r.price_prefix ? escHtml(r.price_prefix) + " " : ""}${r.price_amount !== "" ? fmtNum(r.price_amount) + " บาท" : ""}`;
+
+          let descParts = [];
+          if (sysSpan[idx] > 0) {
+            descParts.push(`<strong>${escHtml(r.system_name)}</strong>`);
+          }
+          if (r.sub_group) descParts.push(`<div style="padding-left:8px;">${escHtml(r.sub_group)}</div>`);
+          if (r.tier_or_package) descParts.push(`<div style="padding-left:14px;">${escHtml(r.tier_or_package)}</div>`);
+
+          tableBodyHtml += `<tr>`;
+          if (sysSpan[idx] > 0) {
+            tableBodyHtml += `<td rowspan="${sysSpan[idx]}" style="text-align:center;">${escHtml(r.item_no)}</td>`;
+          }
+          tableBodyHtml += `<td>${descParts.join("")}</td>`;
+          tableBodyHtml += `<td style="text-align:right;">${priceDisplay}</td>`;
+          tableBodyHtml += `<td style="text-align:center;">${escHtml(r.unit)}</td>`;
+          if (ruleSpan[idx] > 0) {
+            tableBodyHtml += `<td rowspan="${ruleSpan[idx]}">${escHtml(r.billing_rule)}</td>`;
+          }
+          tableBodyHtml += `</tr>`;
+        });
+      });
+
+      // Group notes by section_type
+      const noteSections = [];
+      const noteMap = {};
+      notes.forEach(n => {
+        if (!noteMap[n.section_type]) {
+          noteMap[n.section_type] = [];
+          noteSections.push(n.section_type);
+        }
+        noteMap[n.section_type].push(n.content);
+      });
+
+      const notesHtml = noteSections.map(sec => `
+        <div style="margin-top:10px;">
+          <div style="font-weight:700; text-decoration:underline; margin-bottom:3px;">${escHtml(sec)}</div>
+          ${noteMap[sec].map(c => `<div style="margin-left:10px;">${escHtml(c)}</div>`).join("")}
+        </div>
+      `).join("");
+
+      return `
+        <div style="text-align:center; font-size:20px; font-weight:700; margin-bottom:10px;">บันทึก</div>
+        <table style="width:100%; border:none; border-collapse:collapse; margin-bottom:8px; font-size:13.5px;">
+          <tr>
+            <td style="border:none; width:60px; font-weight:700; vertical-align:top;">เรื่อง</td>
+            <td style="border:none; vertical-align:top;">${escHtml(meta.doc_title)}</td>
+            <td style="border:none; text-align:right; white-space:nowrap; vertical-align:top; width:160px;">วันที่ ${escHtml(meta.doc_date)}</td>
+          </tr>
+          <tr>
+            <td style="border:none; font-weight:700; vertical-align:top;">เรียน</td>
+            <td colspan="2" style="border:none; vertical-align:top;">${escHtml(meta.recipient)}</td>
+          </tr>
+        </table>
+        <p style="text-indent:36px; margin-bottom:10px; text-align:justify;">${escHtml(meta.intro_text)}</p>
+
+        <table class="memo-table">
+          <colgroup>
+            <col style="width:5%;" />
+            <col style="width:35%;" />
+            <col style="width:15%;" />
+            <col style="width:15%;" />
+            <col style="width:30%;" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th colspan="2">${escHtml(meta.col1_header)}</th>
+              <th colspan="2">อัตราค่าตอบแทน (ไม่รวมภาษีมูลค่าเพิ่ม)</th>
+              <th>หลักเกณฑ์และวิธีการในการเรียกเก็บค่าตอบแทน</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tableBodyHtml}
+          </tbody>
+        </table>
+
+        <div style="font-size:12.5px; line-height:1.55;">
+          ${notesHtml}
+        </div>
+
+        <p style="margin-top:14px; font-weight:700;">ทั้งนี้ให้มีผล ตั้งแต่วันที่ ${escHtml(meta.effective_date)} เป็นต้นไป</p>
+
+        <table style="width:100%; border:none; margin-top:28px;">
+          <tr>
+            <td style="border:none; width:55%;"></td>
+            <td style="border:none; text-align:center; line-height:1.6;">
+              <div style="margin-bottom:28px;">&nbsp;</div>
+              <div>${escHtml(meta.signatory_name)}</div>
+              <div>${escHtml(meta.signatory_title)}</div>
+              <div>${escHtml(meta.company_name)}</div>
+            </td>
+          </tr>
+        </table>
+      `;
+    }
+
+    function renderDocumentPreview() {
+      const docCode = document.getElementById("previewDocSelect").value;
+      document.getElementById("memoPreviewArea").innerHTML = buildMemoHTML(docCode);
+    }
+
+    function exportWordDoc() {
+      const docCode = document.getElementById("previewDocSelect").value;
+      const meta = docMetadata.find(m => m.doc_code === docCode) || docMetadata[0];
+      const innerHtml = buildMemoHTML(docCode);
+
+      const wordHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:w="urn:schemas-microsoft-com:office:word"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="utf-8" />
+          <title>${escHtml(meta.doc_title)}</title>
+          <style>
+            @page WordSection1 { size: 21.0cm 29.7cm; margin: 1.5cm 1.5cm 1.5cm 1.5cm; }
+            div.WordSection1 { page: WordSection1; }
+            body { font-family: 'DB Heavent', sans-serif; font-size: 14pt; color: #000000; }
+            table.memo-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13pt; }
+            table.memo-table th, table.memo-table td {
+              border: 1px solid #000000; padding: 4px 6px; vertical-align: top;
+              white-space: normal; word-wrap: break-word; overflow-wrap: anywhere;
+            }
+            table.memo-table th { background-color: #D9E2F3; font-weight: bold; text-align: center; }
+            tr.memo-cat-row td { background-color: #EDF2FA; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <div class="WordSection1">${innerHtml}</div>
+        </body>
+        </html>
+      `;
+
+      const blob = new Blob(["\uFEFF" + wordHtml], { type: "application/msword;charset=utf-8" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `${meta.doc_title}_01.01.2570.doc`;
+      a.click();
+      showToast(`ส่งออกไฟล์ Word (.doc) สำหรับ ${docCode} เรียบร้อยแล้ว`);
+    }
+
+    // =========================================================================
+    // 9. INITIALIZATION ON LOAD
+    // =========================================================================
+
+    function initializeApp() {
+      try {
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
+      } catch (err) {
+        console.warn("Could not clear previous app data.", err);
+      }
+      if (typeof XLSX === "undefined") {
+        document.getElementById("cdnWarning").classList.remove("hidden");
+      }
+      const restored = loadAppState();
+      populateCategoryFilter();
+      renderPriceTable();
+      renderMetadataCards();
+      renderNotesTable();
+      renderStdMatrixTable();
+      renderDocumentPreview();
+      if (restored) showToast("โหลดข้อมูลที่บันทึกไว้ของเบราว์เซอร์ล่าสุดแล้ว");
+    }
+
+    window.addEventListener("DOMContentLoaded", initializeApp);
+</script>
+</body>
+</html>
